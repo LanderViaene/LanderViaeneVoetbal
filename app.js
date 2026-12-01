@@ -13,15 +13,22 @@ async function loadData() {
     const response = await fetch(`${DATA_URL}?v=${Date.now()}`, { cache: "no-store" });
     if (!response.ok) throw new Error(`data.json gaf HTTP ${response.status}`);
     const data = await response.json();
-    allPlayers = Array.isArray(data.speelsters) ? data.speelsters : [];
+    const rawPlayers = Array.isArray(data.speelsters) ? data.speelsters : [];
+
+    // Demo/testrecords mogen nooit als echte statistieken in de ranglijst verschijnen.
+    const demoPlayers = rawPlayers.filter(p => String(p.id || "").toLowerCase().startsWith("demo"));
+    allPlayers = rawPlayers.filter(p => !String(p.id || "").toLowerCase().startsWith("demo"));
+    isDemo = demoPlayers.length > 0;
     lastUpdate = data.laatste_update || null;
-    isDemo = allPlayers.some(p => String(p.id || "").startsWith("demo"));
+
     if (isDemo) {
       notice.hidden = false;
-      notice.textContent = "Let op: de huidige data.json bevat voorbeeld-/testgegevens (herkend aan een demo-ID). Gebruik deze cijfers niet als officiële competitiestatistieken.";
+      notice.textContent = "Voorbeeldgegevens werden herkend en bewust niet opgenomen in de statistieken. Zodra gevalideerde speelstersgegevens beschikbaar zijn, verschijnen die hier.";
     } else if (lastUpdate) {
       notice.hidden = false;
       notice.textContent = `Gegevensbestand laatst bijgewerkt: ${lastUpdate}. De herkomst en volledigheid van de cijfers moeten nog worden gevalideerd.`;
+    } else {
+      notice.hidden = true;
     }
     render();
   } catch (error) {
@@ -44,6 +51,7 @@ function getFilteredPlayers() {
 
 function render() {
   const season = el("seasonFilter").value;
+  // De huidige scraper verzamelt alleen gegevens voor het lopende seizoen.
   const selectedPlayers = season === "2026-2027" ? getFilteredPlayers() : [];
   const totalGoals = selectedPlayers.reduce((sum,p) => sum + number(p.doelpunten), 0);
   const appearances = selectedPlayers.reduce((sum,p) => sum + number(p.wedstrijden), 0);
@@ -61,8 +69,8 @@ function renderTable(players) {
   const body = el("playersTable");
   if (!players.length) {
     const season = el("seasonFilter").value;
-    const title = season === "2025-2026" ? "Historische gegevens nog niet beschikbaar" : "Nog geen speelstersgegevens";
-    const detail = season === "2025-2026" ? "Voeg gegevens van seizoen 2025–2026 toe aan de dataset om dit seizoen te raadplegen." : "Zodra een gevalideerde gegevensbron is aangesloten, verschijnen hier de speelsters en hun statistieken.";
+    const title = season === "2025-2026" ? "Historische gegevens nog niet beschikbaar" : "Nog geen gevalideerde speelstersgegevens";
+    const detail = season === "2025-2026" ? "Voeg gegevens van seizoen 2025–2026 toe aan de dataset om dit seizoen te raadplegen." : "Voorbeeldgegevens worden niet getoond als echte statistieken. Zodra een toegelaten en gecontroleerde gegevensbron is aangesloten, verschijnen hier de speelsters en hun cijfers.";
     body.innerHTML = `<tr><td colspan="6"><div class="empty-state"><strong>${title}</strong>${detail}</div></td></tr>`;
     return;
   }
@@ -80,7 +88,7 @@ function renderTopScorer(players) {
   const target = el("topScorer");
   if (!players.length) {
     target.className = "top-scorer-empty";
-    target.textContent = "De topschutter verschijnt zodra gegevens beschikbaar zijn.";
+    target.textContent = "Nog geen gevalideerde topschuttersgegevens beschikbaar.";
     return;
   }
   const p = players[0];
